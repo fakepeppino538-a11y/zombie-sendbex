@@ -19,7 +19,6 @@ const TILE_FLOOR = 0;
 const TILE_WALL = 1;
 const TILE_DOOR = 2;
 const TILE_SEA = 3;
-const TILE_ROOM = 4;
 
 const map = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(TILE_FLOOR));
 const openTiles = [];
@@ -103,7 +102,7 @@ function isSolidTile(tx, ty) {
 
 function isPassableTile(tx, ty) {
   const t = tileAt(tx, ty);
-  return t === TILE_FLOOR || t === TILE_DOOR || t === TILE_ROOM;
+  return t === TILE_FLOOR || t === TILE_DOOR;
 }
 
 function tileCenter(tx, ty) {
@@ -121,113 +120,20 @@ function clearMap(fill = TILE_FLOOR) {
   }
 }
 
-function buildSeaBorder() {
+function buildEmptyMap() {
+  clearMap(TILE_FLOOR);
+
+  // just a sea strip at the bottom and a black/wall corner like the reference
   for (let x = 0; x < MAP_W; x++) {
-    setTile(x, MAP_H - 1, TILE_SEA);
-  }
-  for (let y = 0; y < MAP_H; y++) {
-    setTile(MAP_W - 1, y, TILE_SEA);
-    setTile(MAP_W - 2, y, TILE_SEA);
-    setTile(MAP_W - 3, y, TILE_SEA);
+    for (let y = MAP_H - 5; y < MAP_H; y++) {
+      setTile(x, y, TILE_SEA);
+    }
   }
 
-  for (let x = MAP_W - 10; x < MAP_W; x++) {
+  for (let x = MAP_W - 12; x < MAP_W; x++) {
     for (let y = 0; y < 4; y++) {
       setTile(x, y, TILE_WALL);
     }
-  }
-}
-
-function carveDoor(tx, ty) {
-  if (inBounds(tx, ty) && map[ty][tx] !== TILE_SEA) {
-    map[ty][tx] = TILE_DOOR;
-  }
-}
-
-function makeBuilding(x0, y0, w, h, seed) {
-  for (let y = y0; y < y0 + h; y++) {
-    for (let x = x0; x < x0 + w; x++) {
-      const border = x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1;
-      map[y][x] = border ? TILE_WALL : TILE_ROOM;
-    }
-  }
-
-  const cx = x0 + Math.floor(w / 2);
-  const cy = y0 + Math.floor(h / 2);
-
-  for (let y = y0 + 1; y < y0 + h - 1; y++) {
-    if (((y + seed) % 4) !== 0) map[y][cx] = TILE_WALL;
-  }
-  for (let x = x0 + 1; x < x0 + w - 1; x++) {
-    if (((x + seed) % 4) !== 1) map[cy][x] = TILE_WALL;
-  }
-
-  carveDoor(cx, y0);
-  carveDoor(cx, y0 + h - 1);
-  carveDoor(x0, cy);
-  carveDoor(x0 + w - 1, cy);
-}
-
-function addRoads() {
-  const roads = [
-    { x: 2, y: 10, w: MAP_W - 7, h: 2 },
-    { x: 2, y: 26, w: MAP_W - 7, h: 2 },
-    { x: 2, y: 42, w: MAP_W - 7, h: 2 },
-    { x: 12, y: 2, w: 2, h: MAP_H - 8 },
-    { x: 29, y: 2, w: 2, h: MAP_H - 8 },
-    { x: 46, y: 2, w: 2, h: MAP_H - 8 },
-    { x: 63, y: 2, w: 2, h: MAP_H - 8 },
-    { x: 80, y: 2, w: 2, h: MAP_H - 8 }
-  ];
-
-  for (const r of roads) {
-    for (let y = r.y; y < r.y + r.h; y++) {
-      for (let x = r.x; x < r.x + r.w; x++) {
-        if (inBounds(x, y) && map[y][x] !== TILE_SEA) {
-          map[y][x] = TILE_FLOOR;
-        }
-      }
-    }
-  }
-}
-
-function buildCityMap() {
-  clearMap(TILE_FLOOR);
-  buildSeaBorder();
-
-  const blocks = [
-    [3, 3, 8, 6], [14, 3, 13, 6], [31, 3, 14, 6], [48, 3, 13, 6], [65, 3, 13, 6], [82, 3, 10, 6],
-    [3, 13, 8, 10], [14, 13, 13, 10], [31, 13, 14, 10], [48, 13, 13, 10], [65, 13, 13, 10], [82, 13, 10, 10],
-    [3, 29, 8, 10], [14, 29, 13, 10], [31, 29, 14, 10], [48, 29, 13, 10], [65, 29, 13, 10], [82, 29, 10, 10],
-    [3, 45, 8, 8], [14, 45, 13, 8], [31, 45, 14, 8], [48, 45, 13, 8], [65, 45, 13, 8], [82, 45, 10, 8]
-  ];
-
-  let seed = 1;
-  for (const [x, y, w, h] of blocks) {
-    if (x + w >= MAP_W - 4 || y + h >= MAP_H - 4) continue;
-    makeBuilding(x, y, w, h, seed++);
-  }
-
-  addRoads();
-
-  for (let y = 17; y < 25; y++) {
-    for (let x = 39; x < 51; x++) {
-      if (inBounds(x, y) && map[y][x] !== TILE_SEA) map[y][x] = TILE_FLOOR;
-    }
-  }
-
-  for (let y = 31; y < 37; y++) {
-    for (let x = 42; x < 54; x++) {
-      if (inBounds(x, y) && map[y][x] !== TILE_SEA) map[y][x] = TILE_FLOOR;
-    }
-  }
-
-  for (let x = 41; x < 56; x++) {
-    setTile(x, MAP_H - 6, TILE_WALL);
-  }
-  for (let y = MAP_H - 6; y < MAP_H - 1; y++) {
-    setTile(48, y, TILE_WALL);
-    setTile(49, y, TILE_WALL);
   }
 
   openTiles.length = 0;
@@ -238,7 +144,7 @@ function buildCityMap() {
   }
 }
 
-buildCityMap();
+buildEmptyMap();
 
 const worldWidthPx = MAP_W * TILE;
 const worldHeightPx = MAP_H * TILE;
@@ -416,7 +322,6 @@ function spawnEntity(type, x, y) {
     humans.push({
       ...base,
       type: "human",
-      color: "#46dff3",
       speed: 1.35,
       radius: 5.6,
       panicUntil: 0,
@@ -426,7 +331,6 @@ function spawnEntity(type, x, y) {
     zombies.push({
       ...base,
       type: "zombie",
-      color: "#67f04d",
       speed: 1.12 + Math.random() * 0.25,
       radius: 6.3,
       health: 100,
@@ -437,7 +341,6 @@ function spawnEntity(type, x, y) {
     soldiers.push({
       ...base,
       type: "soldier",
-      color: "#f2ae56",
       speed: 1.5,
       radius: 5.8,
       health: 100,
@@ -474,19 +377,21 @@ function randomOpenSpawn() {
 }
 
 function seedSimulation() {
-  for (let i = 0; i < 158; i++) {
+  // no world clutter, just some starting dots
+  for (let i = 0; i < 0; i++) {
     const p = randomOpenSpawn();
     spawnEntity("human", p.x, p.y);
   }
-  for (let i = 0; i < 87; i++) {
+  for (let i = 0; i < 0; i++) {
     const p = randomOpenSpawn();
     spawnEntity("zombie", p.x, p.y);
   }
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 0; i++) {
     const p = randomOpenSpawn();
     spawnEntity("soldier", p.x, p.y);
   }
 }
+
 seedSimulation();
 
 function alertHumans(source, x, y, radius = 220, ttl = 140) {
@@ -985,18 +890,11 @@ function drawMap() {
       const tile = map[y][x];
 
       let color = "#d9d2a5";
-      if (tile === TILE_ROOM) color = "#ddd7af";
       if (tile === TILE_WALL) color = "#050505";
-      if (tile === TILE_DOOR) color = "#946f44";
       if (tile === TILE_SEA) color = "#74a8e0";
 
       ctx.fillStyle = color;
       ctx.fillRect(x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
-
-      if (tile === TILE_FLOOR || tile === TILE_ROOM) {
-        ctx.fillStyle = tile === TILE_ROOM ? "rgba(0,0,0,0.04)" : "rgba(0,0,0,0.03)";
-        ctx.fillRect(x * TILE + 5 - camera.x, y * TILE + 5 - camera.y, 3, 3);
-      }
     }
   }
 }
@@ -1065,7 +963,6 @@ function updateMinimap() {
       const t = map[y][x];
       if (t === TILE_WALL) minimapCtx.fillStyle = "#000";
       else if (t === TILE_SEA) minimapCtx.fillStyle = "#0f3d75";
-      else if (t === TILE_DOOR) minimapCtx.fillStyle = "#b68454";
       else minimapCtx.fillStyle = "#d8d0a7";
       minimapCtx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
     }
@@ -1104,7 +1001,7 @@ function updateUI() {
 
   document.getElementById("footerlog").innerHTML = logLines.length
     ? logLines.map((l) => `<div><span style="opacity:.7">${l.stamp}</span> <span style="color:#fff">${l.text}</span></div>`).join("")
-    : `Humans flee when they see zombies and alert nearby humans.<br>Zombies alert nearby zombies and only chase what they can see.<br>Soldiers alert nearby soldiers, shoot bullets, and can be infected.`;
+    : `Blank map ready. Spawn anything anywhere.`;
 }
 
 function screenToWorld(sx, sy) {
